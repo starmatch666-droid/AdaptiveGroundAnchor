@@ -6,11 +6,11 @@ Experimental KSP 1.12.5 plugin for parked rovers, aircraft and landers. Merge th
 
 | Build | SHA-256 |
 | --- | --- |
-| [v0.1.0 test ZIP](https://github.com/starmatch666-droid/AdaptiveGroundAnchor/releases/download/v0.1.0/AdaptiveGroundAnchor-v0.1.0.zip) | 3E6BEF85244152F4D07AC1963961EB84600E1DE26CDA8CF8B44A3B5B41D885AE |
+| [v0.1.1 test ZIP](https://github.com/starmatch666-droid/AdaptiveGroundAnchor/releases/download/v0.1.1/AdaptiveGroundAnchor-v0.1.1.zip) | A69FAB8B049FCA66DAA05DBED4587D581CD043075B58D98DF989C8AB6B22296F |
 
 Right-click a part in flight. Click 自适应地面固定 to cycle Auto (自动), Permanent (永久) and Off (关闭). The second button shows status and releases the hold. Permanent ignores movement commands once held. Release before driving or launching. Releasing Permanent switches to Off. Manual MKS anchors must be released separately.
 
-Auto waits for 3 seconds below 0.05 m/s surface and vertical speed and 0.5°/s angular speed. Bound flight and rover keys, joystick axes, wheel and translation commands, staging and propulsion can release it. After release, a 5 s cooldown precedes the next settling period. Pure autopilot attitude corrections are ignored. Loaded nearby craft are eligible. EVA, debris, launch clamps, splashed and airborne craft are excluded.
+Auto requires 3 seconds within 9 cm of the start on the surface. From 0.5 s it checks mean absolute surface speed, vertical speed and rotation against 0.085 m/s, 0.06 m/s and 1.25°/s. Peaks at 0.35 m/s, 0.25 m/s or 8°/s reset the timer immediately. The menu shows the last interruption. Check [AGA] warp and resume entries in Player.log for held=True. Bound flight and rover keys, joystick axes, wheel and translation commands, staging and propulsion can release it. After release, a 5 s cooldown precedes the next settling period. Pure autopilot attitude corrections are ignored. Loaded nearby craft are eligible. EVA, debris, launch clamps, splashed and airborne craft are excluded.
 
 The vessel module saves mode and hold state. It damps rigidbody motion and reasserts the hold on unpack. Stock and RSS terrain repositioning remain enabled. This cannot guarantee zero displacement. No save files are edited externally. Back up your save and test on a parked craft before relying on it. Exit KSP and remove GameData/AdaptiveGroundAnchor to uninstall.
 
@@ -22,7 +22,7 @@ Build on Windows with PowerShell using ./Source/build.ps1 -Game "path to KSP". T
 
 飞行中右键部件，点击“自适应地面固定”循环切换模式。第二行显示状态，点击可解除。每艘载具独立保存模式和固定状态。
 
-- 自动为默认模式。地速和垂直速度均低于 0.05 m/s、角速度低于 0.5°/s 且没有移动指令或有效推力，持续 3 秒后固定。驾驶、转向、姿态键、平移、摇杆、分级或推进可解除。松开后先冷却 5 秒，再重新计时。自动驾驶单纯调整姿态不会触发解除。
+- 自动为默认模式。连续 3 秒距起点水平距离小于 9 厘米，且没有移动指令或有效推力时才可固定。计时满 0.5 秒后，地速、垂速绝对值和角速度的均值上限分别为 0.085 m/s、0.06 m/s 和 1.25°/s。单帧达到 0.35 m/s、0.25 m/s 或 8°/s 仍立即重置。右键菜单显示上次中断原因，Player.log 中的 [AGA] warp 和 resume 记录加速前后的固定状态。驾驶、转向、姿态键、平移、摇杆、分级或推进可解除。松开后先冷却 5 秒，再重新计时。自动驾驶单纯调整姿态不会触发解除。
 - 永久模式在固定后忽略移动指令。起步或点火前手动解除，解除后切换为关闭。已有 MKS 手动固定仍须在原菜单解除。
 - 关闭模式适合做对照测试。已加载的周边载具可独立工作。排除舱外人员、碎片、有发射夹的载具、水面及空中载具。
 

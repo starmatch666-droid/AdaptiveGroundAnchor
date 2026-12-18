@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-[assembly: System.Reflection.AssemblyVersion("0.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.1.1.0")]
 [assembly: KSPAssembly("AdaptiveGroundAnchor",0,1)]
 namespace AdaptiveGroundAnchor {
  [DefaultExecutionOrder(900)]
@@ -42,7 +42,7 @@ namespace AdaptiveGroundAnchor {
    GameEvents.onStageActivate.Add(Stage);
    GameEvents.onPartActionUICreate.Add(Menu);
    GameEvents.onPartActionUIDismiss.Add(Remove);
-   if(!announced){Debug.Log("[AGA] AdaptiveGroundAnchor 0.1.0 ready");announced=true;}
+   if(!announced){Debug.Log("[AGA] AdaptiveGroundAnchor 0.1.1 ready");announced=true;}
   }
   void OnDestroy(){
    if(!subscribed)return;
@@ -82,6 +82,7 @@ namespace AdaptiveGroundAnchor {
    if(v!=vessel)return;
    dirty=true;p.Resume();
    if(p.held && Ground()) Tick(0);
+   if(Ground())Trace("resume held="+p.held);
   }
   void Cache(){
    engines.Clear();dampeners.Clear();clamped=false;
@@ -117,7 +118,7 @@ namespace AdaptiveGroundAnchor {
   }
   void Drive(){
    if(p.mode!=Mode.Auto)return;
-   p.Drive();Release();
+   if(p.held)Trace("released command");lastBlock="驾驶输入";p.Drive();Release();
   }
   void Release(){
    if(!ownContact)return;
@@ -135,19 +136,37 @@ namespace AdaptiveGroundAnchor {
     rb.velocity=Vector3.zero;rb.angularVelocity=Vector3.zero;
    }
   }
+  string lastBlock="";
+  float lastTime=-10;
+  void Trace(string msg){
+   if(vessel!=null && vessel.isActiveVessel)
+    Debug.Log("[AGA] "+vessel.vesselName+" "+msg+" t="+p.still.ToString("F2")+" v="+vessel.srfSpeed.ToString("F3")+" vz="+vessel.verticalSpeed.ToString("F3")+" spin="+(vessel.angularVelocity.magnitude*Mathf.Rad2Deg).ToString("F2")+" drift="+p.drift.ToString("F3"));
+  }
+  public override void OnGoOnRails(){
+   if(Ground())Trace("warp held="+p.held+" last="+lastBlock);
+  }
   void Tick(float dt){
-   if(!Ground() || p.mode==Mode.Off){manual=false;clamped=false;dirty=true;p.Clear(0);Release();return;}
+   if(!Ground() || p.mode==Mode.Off){if(p.held)Trace("released ground="+vessel.situation);manual=false;clamped=false;dirty=true;p.Clear(0);Release();return;}
    if(dirty || partCount!=vessel.parts.Count)Cache();
    manual=Manual();
    if(manual || clamped){p.Clear(0);Release();return;}
    double speed=vessel.srfSpeed, vertical=Math.Abs(vessel.verticalSpeed);
    float spin=vessel.angularVelocity.magnitude*Mathf.Rad2Deg;
-   bool stable=speed<.05 && vertical<.05 && spin<.5f;
+   bool stable=true;
    bool intent=(p.mode!=Mode.Permanent || !p.held) && Intent();
    bool was=p.held;
+   if(!was && !intent && p.cooldown<=0 && dt>0)
+    stable=!p.Moving(dt,vessel.latitude,vessel.longitude,vessel.mainBody.Radius,speed,vertical,spin);
+   if(intent || !stable){
+    lastBlock=intent?"控制/推力":p.reason;
+    if(Time.unscaledTime-lastTime>=3 && speed<.5 && vessel.isActiveVessel){
+     Trace("blocked="+lastBlock);lastTime=Time.unscaledTime;
+    }
+   }
    p.Step(dt,true,!stable,intent,speed>1 || vertical>1 || spin>10);
    if(p.held)Hold();else Release();
-   if(!was && p.held)Debug.Log("[AGA] Held "+vessel.vesselName);
+   if(!was && p.held){Trace("Held");lastBlock="";}
+   if(was && !p.held)Trace(intent?"released input":"released impact");
   }
   void FixedUpdate(){
    if(!subscribed || vessel==null || !vessel.loaded || vessel.packed || FlightDriver.Pause)return;
@@ -192,8 +211,10 @@ namespace AdaptiveGroundAnchor {
    string state=clamped?"发射夹固定":manual?"MKS 手动固定":p.mode==Mode.Off?"已停用":p.held?"已固定":!Ground()?"待命":
     p.cooldown>0?"冷却 "+p.cooldown.ToString("0.0")+"s":"静止 "+p.still.ToString("0.0")+"/3s";
    foreach(var item in menus.Values){
-    item[0].guiName="自适应地面固定 · "+mode+" ▶";
-    item[1].guiName=state+(manual || clamped || p.mode==Mode.Off?"":p.mode==Mode.Permanent?" · 解除并关闭":" · 解除 5s");
+    item[0].guiName="自适应地面固定 · "+mode+" >";
+    bool ready=Ground() && !manual && !clamped && p.mode!=Mode.Off;
+    string reason=ready && !p.held && lastBlock!=""?" · 上次中断 "+lastBlock:"";
+    item[1].guiName=state+reason+(!ready?"":p.mode==Mode.Permanent?" · 解除并关闭":" · 解除 5s");
    }
   }
  }

@@ -4,6 +4,27 @@ namespace AdaptiveGroundAnchor {
   public Mode mode;
   public bool held;
   public float still, cooldown, grace;
+  // Use a body-fixed position window, not a count of perfect physics frames.
+  double lat0,lon0,speedSum,verticalSum,spinSum;
+  public double drift;
+  public string reason="";
+  public bool Moving(float dt,double lat,double lon,double radius,double speed,double vertical,double spin){
+   if(still<=0){
+    lat0=lat;lon0=lon;speedSum=verticalSum=spinSum=0;
+   }
+   const double rad=System.Math.PI/180;
+   double x=System.Math.IEEERemainder(lon-lon0,360)*System.Math.Cos(lat0*rad);
+   double y=lat-lat0;
+   drift=radius*rad*System.Math.Sqrt(x*x+y*y);
+   double t=still+dt;
+   speedSum+=speed*dt;verticalSum+=vertical*dt;spinSum+=spin*dt;
+   if(!(radius>0 && drift<.09))reason="位移";
+   else if(!(speed<.35) || (t>=.5 && speedSum>.085*t))reason="地速";
+   else if(!(vertical<.25) || (t>=.5 && verticalSum>.06*t))reason="垂速";
+   else if(!(spin<8) || (t>=.5 && spinSum>1.25*t))reason="角速度";
+   else return false;
+   return true;
+  }
   public void Clear(float delay) {
    held=false; still=grace=0; cooldown=delay;
   }
