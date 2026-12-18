@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-[assembly: System.Reflection.AssemblyVersion("0.1.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.1.2.0")]
 [assembly: KSPAssembly("AdaptiveGroundAnchor",0,1)]
 namespace AdaptiveGroundAnchor {
  [DefaultExecutionOrder(900)]
@@ -11,7 +11,6 @@ namespace AdaptiveGroundAnchor {
   readonly List<PartModule> dampeners=new List<PartModule>();
   bool dirty=true, subscribed, ownContact; static bool announced;
   int partCount=-1;
-  float refresh;
   bool manual,clamped;
   static readonly KeyBinding[] keys={
    GameSettings.PITCH_DOWN,GameSettings.PITCH_UP,GameSettings.YAW_LEFT,GameSettings.YAW_RIGHT,
@@ -40,19 +39,13 @@ namespace AdaptiveGroundAnchor {
    GameEvents.onVesselGoOffRails.Add(Resume);
    GameEvents.onVesselWasModified.Add(Modified);
    GameEvents.onStageActivate.Add(Stage);
-   GameEvents.onPartActionUICreate.Add(Menu);
-   GameEvents.onPartActionUIDismiss.Add(Remove);
-   if(!announced){Debug.Log("[AGA] AdaptiveGroundAnchor 0.1.1 ready");announced=true;}
+   if(!announced){Debug.Log("[AGA] AdaptiveGroundAnchor 0.1.2 ready");announced=true;}
   }
   void OnDestroy(){
    if(!subscribed)return;
    GameEvents.onVesselGoOffRails.Remove(Resume);
    GameEvents.onVesselWasModified.Remove(Modified);
    GameEvents.onStageActivate.Remove(Stage);
-   GameEvents.onPartActionUICreate.Remove(Menu);
-   GameEvents.onPartActionUIDismiss.Remove(Remove);
-   foreach(var item in menus) Clean(item.Key,item.Value);
-   menus.Clear();
    Release();
   }
   bool Supported(){
@@ -175,47 +168,31 @@ namespace AdaptiveGroundAnchor {
   void Update(){
    if(!subscribed || vessel==null || !vessel.loaded || FlightDriver.Pause)return;
    if(vessel.isActiveVessel && !vessel.packed && p.mode==Mode.Auto && (p.held || p.still>0) && InputNow())Drive();
-   if(menus.Count>0 && Time.unscaledTime>=refresh){refresh=Time.unscaledTime+.2f;Labels();}
-  }
-  readonly Dictionary<Part,BaseEvent[]> menus=new Dictionary<Part,BaseEvent[]>();
-  static BaseEvent Button(Part part,string name,BaseEventDelegate action){
-   BaseEvent b=new BaseEvent(part.Events,name,action,new KSPEvent{guiActive=true,guiActiveUnfocused=false,guiName=name,active=true});
-   part.Events.Add(b);return b;
-  }
-  void Menu(Part part){
-   if(part==null || part.vessel!=vessel || !Supported() || menus.ContainsKey(part))return;
-   menus[part]=new[]{Button(part,"AGA_mode",Cycle),Button(part,"AGA_release",Unlock)};
-   Labels();
-  }
-  static void Clean(Part part,BaseEvent[] group){
-   if(part==null || part.Events==null)return;
-   foreach(var b in group)part.Events.Remove(b);
-  }
-  void Remove(Part part){
-   BaseEvent[] group;
-   if(part!=null && menus.TryGetValue(part,out group)){Clean(part,group);menus.Remove(part);}
   }
   void Cycle(){
    p.mode=p.mode==Mode.Auto?Mode.Permanent:p.mode==Mode.Permanent?Mode.Off:Mode.Auto;
    if(p.mode==Mode.Off){p.Clear(0);Release();}
    if(vessel!=null && vessel.isActiveVessel)ScreenMessages.PostScreenMessage("自适应地面固定 · "+(p.mode==Mode.Auto?"自动":p.mode==Mode.Permanent?"永久，请在驾驶前解除":"关闭"),2f,ScreenMessageStyle.UPPER_CENTER);
-   Labels();
   }
   void Unlock(){
    if(manual || clamped || p.mode==Mode.Off)return;
    if(p.mode==Mode.Permanent)p.mode=Mode.Off;
-   p.Clear(5);Release();Labels();
+   p.Clear(5);Release();
   }
-  void Labels(){
+  internal void DrawControls(){
+   if(!Supported()){GUILayout.Label("当前载具不支持地面固定");return;}
    string mode=p.mode==Mode.Auto?"自动":p.mode==Mode.Permanent?"永久":"关闭";
    string state=clamped?"发射夹固定":manual?"MKS 手动固定":p.mode==Mode.Off?"已停用":p.held?"已固定":!Ground()?"待命":
     p.cooldown>0?"冷却 "+p.cooldown.ToString("0.0")+"s":"静止 "+p.still.ToString("0.0")+"/3s";
-   foreach(var item in menus.Values){
-    item[0].guiName="自适应地面固定 · "+mode+" >";
-    bool ready=Ground() && !manual && !clamped && p.mode!=Mode.Off;
-    string reason=ready && !p.held && lastBlock!=""?" · 上次中断 "+lastBlock:"";
-    item[1].guiName=state+reason+(!ready?"":p.mode==Mode.Permanent?" · 解除并关闭":" · 解除 5s");
-   }
+   GUILayout.Label("状态  "+state);
+   GUILayout.Label(p.held || !Ground() || manual || clamped || p.mode==Mode.Off || lastBlock==""?" ":"上次中断  "+lastBlock);
+   GUILayout.BeginHorizontal();
+   if(GUILayout.Button("模式  "+mode+"  >"))Cycle();
+   bool enabledBefore=GUI.enabled;
+   GUI.enabled=enabledBefore && Ground() && !manual && !clamped && p.mode!=Mode.Off;
+   if(GUILayout.Button(p.mode==Mode.Permanent?"解除并关闭":"解除 5 秒"))Unlock();
+   GUI.enabled=enabledBefore;
+   GUILayout.EndHorizontal();
   }
  }
 }
