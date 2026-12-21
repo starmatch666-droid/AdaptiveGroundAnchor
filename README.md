@@ -29,3 +29,11 @@ Build on Windows with PowerShell using ./Source/build.ps1 -Game "path to KSP". T
 插件抑制刚体速度，在恢复物理时重新施加固定。保留原版和 RSS 的地面高度修正，仍可能出现位置变化。建议先备份存档，在平地停车确认“已固定”，进行几次普通加速并回到 1×，再按驾驶键测试起步。切换关闭模式，在同一位置重复对照。
 
 已通过编译与逻辑测试，尚待游戏内验证弹跳、对接、机械部件、MJ 和 kOS。卸载时退出游戏并移除 GameData/AdaptiveGroundAnchor。
+
+## License / 许可
+
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE)
+
+Only original code, configuration and documentation by starmatch666-droid are covered. Third-party material, including upstream text, assets and dependencies, remains subject to its original terms.
+
+仅适用于本项目作者的原创代码、配置和文档。第三方内容沿用原许可。
